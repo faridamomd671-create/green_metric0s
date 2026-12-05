@@ -1,0 +1,67 @@
+// =============================================================
+// GREEN METRICS - POWER QUERY (M CODE)
+// Project : Energy consumption and carbon emissions (Egypt focus)
+// Source  : Our World in Data - owid-energy-data.csv
+// Queries : Fact_Energy, Dim_Entity, Targets, Energy Mix
+//
+// To run: put owid-energy-data.csv in the data folder, then in
+// Power BI use Transform data > Data source settings > Change Source
+// and point Fact_Energy to your local copy of the CSV.
+// (The original file used an absolute path on the author's machine;
+//  the path below was shortened for the repository.)
+//
+// Dim_Year is not a Power Query table. It is a calculated table
+// (see DAX_Measures.txt).
+// =============================================================
+
+
+// ===== Query: Fact_Energy =====
+// Fact table: one row per country + year
+let
+  // 1) Read the OWID CSV (130 columns, comma separated)
+  Source = Csv.Document(File.Contents("data\owid-energy-data.csv"), [Delimiter = ",", Columns = 130, QuoteStyle = QuoteStyle.None]),
+  // 2) Use the first row as column names
+  #"Promoted headers" = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+  // 3) Set a data type for every column
+  #"Changed column type" = Table.TransformColumnTypes(#"Promoted headers", {{"country", type text}, {"year", Int64.Type}, {"iso_code", type text}, {"population", Int64.Type}, {"gdp", Int64.Type}, {"biofuel_cons_change_pct", type text}, {"biofuel_cons_change_twh", type text}, {"biofuel_cons_per_capita", type text}, {"biofuel_consumption", type text}, {"biofuel_elec_per_capita", Int64.Type}, {"biofuel_electricity", type number}, {"biofuel_share_elec", type number}, {"biofuel_share_energy", type text}, {"carbon_intensity_elec", type number}, {"coal_cons_change_pct", type text}, {"coal_cons_change_twh", type text}, {"coal_cons_per_capita", type text}, {"coal_consumption", type text}, {"coal_elec_per_capita", type number}, {"coal_electricity", type number}, {"coal_prod_change_pct", type number}, {"coal_prod_change_twh", type number}, {"coal_prod_per_capita", type number}, {"coal_production", type number}, {"coal_share_elec", type number}, {"coal_share_energy", type text}, {"electricity_demand", type number}, {"electricity_demand_per_capita", type number}, {"electricity_generation", type number}, {"electricity_share_energy", type text}, {"energy_cons_change_pct", type number}, {"energy_cons_change_twh", type number}, {"energy_per_capita", type number}, {"energy_per_gdp", type number}, {"fossil_cons_change_pct", type text}, {"fossil_cons_change_twh", type text}, {"fossil_elec_per_capita", type number}, {"fossil_electricity", type number}, {"fossil_energy_per_capita", type text}, {"fossil_fuel_consumption", type text}, {"fossil_share_elec", type number}, {"fossil_share_energy", type text}, {"gas_cons_change_pct", type text}, {"gas_cons_change_twh", type text}, {"gas_consumption", type text}, {"gas_elec_per_capita", Int64.Type}, {"gas_electricity", type number}, {"gas_energy_per_capita", type text}, {"gas_prod_change_pct", type number}, {"gas_prod_change_twh", type number}, {"gas_prod_per_capita", type number}, {"gas_production", type number}, {"gas_share_elec", type number}, {"gas_share_energy", type text}, {"greenhouse_gas_emissions", type number}, {"hydro_cons_change_pct", type text}, {"hydro_cons_change_twh", type text}, {"hydro_consumption", type text}, {"hydro_elec_per_capita", type number}, {"hydro_electricity", type number}, {"hydro_energy_per_capita", type text}, {"hydro_share_elec", type number}, {"hydro_share_energy", type text}, {"low_carbon_cons_change_pct", type text}, {"low_carbon_cons_change_twh", type text}, {"low_carbon_consumption", type text}, {"low_carbon_elec_per_capita", type number}, {"low_carbon_electricity", type number}, {"low_carbon_energy_per_capita", type text}, {"low_carbon_share_elec", type number}, {"low_carbon_share_energy", type text}, {"net_elec_imports", type number}, {"net_elec_imports_share_demand", type number}, {"nuclear_cons_change_pct", type text}, {"nuclear_cons_change_twh", type text}, {"nuclear_consumption", type text}, {"nuclear_elec_per_capita", Int64.Type}, {"nuclear_electricity", Int64.Type}, {"nuclear_energy_per_capita", type text}, {"nuclear_share_elec", Int64.Type}, {"nuclear_share_energy", type text}, {"oil_cons_change_pct", type text}, {"oil_cons_change_twh", type text}, {"oil_consumption", type text}, {"oil_elec_per_capita", type number}, {"oil_electricity", type number}, {"oil_energy_per_capita", type text}, {"oil_prod_change_pct", type number}, {"oil_prod_change_twh", type number}, {"oil_prod_per_capita", type number}, {"oil_production", type number}, {"oil_share_elec", type number}, {"oil_share_energy", type text}, {"other_renewable_consumption", type text}, {"other_renewable_electricity", type number}, {"other_renewable_exc_biofuel_electricity", type number}, {"other_renewables_cons_change_pct", type text}, {"other_renewables_cons_change_twh", type text}, {"other_renewables_elec_per_capita", Int64.Type}, {"other_renewables_elec_per_capita_exc_biofuel", Int64.Type}, {"other_renewables_energy_per_capita", type text}, {"other_renewables_share_elec", type number}, {"other_renewables_share_elec_exc_biofuel", type number}, {"other_renewables_share_energy", type text}, {"per_capita_electricity", type number}, {"primary_energy_consumption", type number}, {"renewables_cons_change_pct", type text}, {"renewables_cons_change_twh", type text}, {"renewables_consumption", type text}, {"renewables_elec_per_capita", type number}, {"renewables_electricity", type number}, {"renewables_energy_per_capita", type text}, {"renewables_share_elec", type number}, {"renewables_share_energy", type text}, {"solar_cons_change_pct", type text}, {"solar_cons_change_twh", type text}, {"solar_consumption", type text}, {"solar_elec_per_capita", type number}, {"solar_electricity", type number}, {"solar_energy_per_capita", type text}, {"solar_share_elec", type number}, {"solar_share_energy", type text}, {"wind_cons_change_pct", type text}, {"wind_cons_change_twh", type text}, {"wind_consumption", type text}, {"wind_elec_per_capita", Int64.Type}, {"wind_electricity", type number}, {"wind_energy_per_capita", type text}, {"wind_share_elec", type number}, {"wind_share_energy", type text}}),
+  // 4) Keep 2000-2024 only
+  #"Filtered rows" = Table.SelectRows(#"Changed column type", each [year] >= 2000 and [year] <= 2024),
+  // 5) Keep the 24 indicator columns used in the project
+  #"Choose columns" = Table.SelectColumns(#"Filtered rows", {"country", "year", "iso_code", "population", "gdp", "carbon_intensity_elec", "electricity_demand", "electricity_generation", "energy_per_capita", "fossil_share_elec", "fossil_share_energy", "greenhouse_gas_emissions", "hydro_electricity", "hydro_share_elec", "low_carbon_share_elec", "per_capita_electricity", "primary_energy_consumption", "renewables_electricity", "renewables_share_elec", "renewables_share_energy", "solar_electricity", "solar_share_elec", "wind_electricity", "wind_share_elec"}),
+  // 6) Entity_Type: blank iso_code = Aggregate (World, continents...), otherwise Country/Territory
+  #"Inserted conditional column" =  Table.AddColumn(#"Choose columns", "Entity_Type", each if [iso_code] = null or Text.Trim([iso_code]) = "" then "Aggregate" else "Country/Territory"),
+  // 7) renewables_share_energy as number
+  #"Changed column type 1" = Table.TransformColumnTypes(#"Inserted conditional column", {{"renewables_share_energy", type number}})
+ 
+in
+  #"Changed column type 1"
+
+
+// ===== Query: Dim_Entity =====
+// Dimension: country, iso_code, Entity_Type
+let
+  // Built from Fact_Energy (reference), so Fact_Energy must load first
+  Source = Fact_Energy,
+  // Keep only the entity attributes
+  #"Choose columns" = Table.SelectColumns(Source, {"country", "iso_code", "Entity_Type"}),
+  // One row per entity (the 1 side of the relationship)
+  #"Removed duplicates" = Table.Distinct(#"Choose columns", {"country", "iso_code", "Entity_Type"})
+in
+  #"Removed duplicates"
+
+
+// ===== Query: Targets =====
+// Small manual table (Enter data): Target_Year = 2030, Renewables_Target_Pct = 42
+let
+  Source = Table.FromRows(Json.Document(Binary.Decompress(Binary.FromText("i45WMjIwNlDSUTIxUoqNBQA=", BinaryEncoding.Base64), Compression.Deflate)), let _t = ((type nullable text) meta [Serialized.Text = true]) in type table [Target_Year = _t, Renewables_Target_Pct = _t]),
+  #"Changed column type" = Table.TransformColumnTypes(Source, {{"Target_Year", Int64.Type}, {"Renewables_Target_Pct", Int64.Type}})
+in
+  #"Changed column type"
+
+
+// ===== Query: Energy Mix =====
+// Small manual table (Enter data): Source = "Fossil fuels", "Renewables" (used by the donut)
+let
+  Source = Table.FromRows(Json.Document(Binary.Decompress(Binary.FromText("i45WcssvLs7MUUgrTc0pVorViVYKSs1LLU9MykkFcmMB", BinaryEncoding.Base64), Compression.Deflate)), let _t = ((type nullable text) meta [Serialized.Text = true]) in type table [Source = _t])
+in
+  Source

@@ -1,0 +1,164 @@
+GREEN METRICS - DAX MEASURES
+=============================================================
+Project : Green Metrics - Energy Consumption and Carbon Emissions
+Tool    : Power BI Desktop
+Source  : Our World in Data (OWID), owid-energy-data.csv
+Scope   : 2000-2024, countries and aggregates (filter by Entity_Type)
+
+DATA MODEL (star schema)
+-------------------------------------------------------------
+Fact_Energy   (fact table, one row per country + year)
+Dim_Entity    (country, Entity_Type, iso_code)       1 : *  Fact_Energy
+Dim_Year      (Year)                                  1 : *  Fact_Energy
+Targets       (Target_Year, Renewables_Target_Pct)    no relationship
+Energy Mix    (Source)                                no relationship
+
+Relationships: Single direction, one-to-many from the dimension tables
+to Fact_Energy. Targets and Energy Mix are disconnected tables used
+only by measures.
+
+Note: the year in Dim_Year is a whole number (not a date), so
+year-over-year measures step back one year with CurrYear - 1 instead
+of using the built-in time intelligence functions.
+
+Units (OWID): primary energy in TWh, carbon intensity in gCO2/kWh,
+shares in %, energy per capita in kWh per person.
+
+
+=============================================================
+1) CORE MEASURES   (home table: Fact_Energy)
+=============================================================
+
+Total Primary Energy (TWh) =
+SUM ( Fact_Energy[primary_energy_consumption] )
+
+
+Renewables Share (%) =
+AVERAGE ( Fact_Energy[renewables_share_elec] )
+
+
+Fossil Share (%) =
+AVERAGE ( Fact_Energy[fossil_share_elec] )
+
+
+Carbon Intensity (gCO2/kWh) =
+AVERAGE ( Fact_Energy[carbon_intensity_elec] )
+
+
+Energy per Capita =
+AVERAGE ( Fact_Energy[energy_per_capita] )
+
+
+Total Energy (Display) =
+FORMAT ( [Total Primary Energy (TWh)], "#,##0" )
+-- Text measure, used only in the KPI card so the number shows in full
+-- (1,126) instead of 1.1K. Do not use it in charts or calculations.
+
+
+=============================================================
+2) YEAR-OVER-YEAR MEASURES   (home table: Fact_Energy)
+=============================================================
+
+YoY Energy Growth % =
+VAR CurrYear = MAX ( Dim_Year[Year] )
+VAR Curr     = [Total Primary Energy (TWh)]
+VAR Prev =
+    CALCULATE (
+        [Total Primary Energy (TWh)],
+        ALL ( Dim_Year[Year] ),
+        Dim_Year[Year] = CurrYear - 1
+    )
+RETURN
+    IF ( HASONEVALUE ( Dim_Year[Year] ), DIVIDE ( Curr - Prev, Prev ) )
+-- Format: Percentage. Returns blank when more than one year is in
+-- context (for example in a Total row), and blank for the first year.
+
+
+Renewables Share YoY (pt) =
+VAR CurrYear = MAX ( Dim_Year[Year] )
+VAR Prev =
+    CALCULATE (
+        [Renewables Share (%)],
+        ALL ( Dim_Year[Year] ),
+        Dim_Year[Year] = CurrYear - 1
+    )
+RETURN
+    IF ( HASONEVALUE ( Dim_Year[Year] ), [Renewables Share (%)] - Prev )
+-- Change in percentage points (pt), not a percent change.
+
+
+Carbon Intensity YoY % =
+VAR CurrYear = MAX ( Dim_Year[Year] )
+VAR Prev =
+    CALCULATE (
+        [Carbon Intensity (gCO2/kWh)],
+        ALL ( Dim_Year[Year] ),
+        Dim_Year[Year] = CurrYear - 1
+    )
+RETURN
+    IF (
+        HASONEVALUE ( Dim_Year[Year] ),
+        DIVIDE ( [Carbon Intensity (gCO2/kWh)] - Prev, Prev )
+    )
+-- Format: Percentage.
+
+
+=============================================================
+3) TARGET TRACKING   (home table: Targets)
+=============================================================
+-- Targets table, entered with "Enter data":
+--   Target_Year = 2030 | Renewables_Target_Pct = 42
+-- The value is stored as 42 (not 0.42) so it has the same unit as
+-- Renewables Share (%).
+
+Renewables Target (%) =
+MAX ( Targets[Renewables_Target_Pct] )
+
+
+Gap to Target (pp) =
+[Renewables Share (%)] - [Renewables Target (%)]
+-- Negative value = below the target, in percentage points.
+
+
+Target Progress % =
+DIVIDE ( [Renewables Share (%)], [Renewables Target (%)] )
+-- Format: Percentage.
+
+
+=============================================================
+4) ENERGY MIX DONUT   (home table: Fact_Energy)
+=============================================================
+-- Energy Mix table, entered with "Enter data":
+--   Source: "Fossil fuels", "Renewables"
+
+Mix Value =
+SWITCH (
+    SELECTEDVALUE ( 'Energy Mix'[Source] ),
+    "Fossil fuels", [Fossil Share (%)],
+    "Renewables",   [Renewables Share (%)]
+)
+
+
+=============================================================
+FORMATS
+=============================================================
+Total Primary Energy (TWh)   Decimal number, 1 decimal (or Whole number)
+Renewables Share (%)         Decimal number, 1 decimal
+Fossil Share (%)             Decimal number, 1 decimal
+Carbon Intensity (gCO2/kWh)  Decimal number, 1 decimal
+Energy per Capita            Decimal number, 0-1 decimal
+Total Energy (Display)       Text
+YoY Energy Growth %          Percentage, 2 decimals
+Renewables Share YoY (pt)    Decimal number, 1 decimal
+Carbon Intensity YoY %       Percentage, 2 decimals
+Renewables Target (%)        Decimal number, 1 decimal
+Gap to Target (pp)           Decimal number, 1 decimal
+Target Progress %            Percentage
+Mix Value                    Decimal number, 1 decimal
+
+IMPORTANT USAGE NOTE
+-------------------------------------------------------------
+The measures average or sum across whatever entities are in filter
+context. Always filter on Dim_Entity[country] (one country) or on
+Dim_Entity[Entity_Type] = "Country/Territory" so that aggregates such
+as World and continents are not added together with countries.
