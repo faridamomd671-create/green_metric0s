@@ -1,3 +1,4 @@
+<img src="banner.jpeg" alt="Green Metrics banner" width="100%"/>
 <div align="center">
 
 ### Interactive energy intelligence for Egypt: renewables, fossil dependence and carbon intensity
