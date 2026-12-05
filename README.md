@@ -100,7 +100,9 @@ green_metric0s/
 ```bash
 pip install pandas matplotlib
 python green_metrics.py
-```**SQL:** open `green_metrics.sql` in your SQL tool and run the queries. The data file is in `green-metrics-egypt/source/data/owid-energy-data.csv`.
+```
+**SQL:**
+ open `green_metrics.sql` in your SQL tool and run the queries. The data file is in `green-metrics-egypt/source/data/owid-energy-data.csv`.
 
 ## 🛣️ Roadmap
 
@@ -118,5 +120,5 @@ python green_metrics.py
 
 <div align="center">
 
-**Built by Farida**
+**Built by Farida Mohammed**
 </div>
